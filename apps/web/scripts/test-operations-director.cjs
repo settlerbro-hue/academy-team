@@ -10,3 +10,20 @@ assert(!source.includes('data-operations-user'));
 assert(!source.includes("rpc('academy_set_operations_director'"));
 assert(source.includes('!p.operations_director&&p.id!==s.profile.id'));
 console.log('PASS: Kucher operations access still covers all venues, job title alone grants no access, ordinary manager restrictions remain, no operations appointment controls.');
+
+// An operations director has no home venue; default filters must show the full network.
+Object.assign(ctx,{audiencePositions:d=>d.payload.audiencePositions,audienceLevels:d=>d.payload.audienceLevels});
+for(const name of ['canUseCourseFilters','courseLevel','courseForPosition','courseForLevel','courseForRestaurant'])vm.runInContext(source.split('\n').find(x=>x.startsWith('function '+name+'(')),ctx);
+ctx.s.session={user:{id:'operations-fixture'}};ctx.s.profile={role:'manager',operations_director:true,restaurant_id:null,department:'Руководитель',position:'Операционный директор',training_level:'trainee'};
+ctx.s.tab='courses';ctx.s.courseVenue='';ctx.s.courseAudience='mine';ctx.s.courseLevel='';
+assert(ctx.canUseCourseFilters());assert.equal(ctx.coursePosition(),'');assert.equal(ctx.courseLevel(),'');
+const training=[];for(const venue of ['minsk','pushkino','khimki','mytishchi'])for(const position of ['Бармен','Официант'])for(const level of ['trainee','certified'])training.push({id:venue+position+level,restaurant_id:venue,payload:{requiredRestaurantIds:[venue],audiencePositions:[position],audienceLevels:[level]}});
+const visible=()=>training.filter(d=>ctx.courseForRestaurant(d)&&ctx.courseForPosition(d)&&ctx.courseForLevel(d));
+assert.equal(visible().length,16,'All venues, jobs and levels are shown initially');
+ctx.s.courseAudience='all';assert.equal(visible().length,16);
+for(const venue of ['minsk','pushkino','khimki','mytishchi']){ctx.s.courseVenue=venue;assert.equal(visible().length,4);ctx.s.courseAudience='Официант';assert.equal(visible().length,2);ctx.s.courseLevel='certified';assert.equal(visible().length,1);ctx.s.courseAudience='all';ctx.s.courseLevel='';}
+ctx.s.courseVenue='';ctx.s.courseLevel='trainee';assert.equal(visible().length,8);ctx.s.courseLevel='all';assert.equal(visible().length,16);
+ctx.s.profile={role:'employee',operations_director:false,restaurant_id:'pushkino',position:'Бармен',training_level:'trainee'};ctx.s.courseAudience='mine';ctx.s.courseLevel='';assert(!ctx.canUseCourseFilters());assert(!ctx.courseForRestaurant(training.find(d=>d.restaurant_id==='minsk')));
+ctx.s.profile={role:'manager',operations_director:false,restaurant_id:'pushkino',position:'Операционный директор'};assert(!ctx.canUseCourseFilters(),'The job title alone does not enable filters');
+ctx.s.session.user.id='68a8567e-625e-41bc-bb37-6744d729c3d4';assert(ctx.canUseCourseFilters(),'The owner retains filters');
+console.log('PASS: operations filters cover four venues, two jobs and both training levels; owner access and ordinary employee restrictions remain intact.');
