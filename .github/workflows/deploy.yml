@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      apply_shared_welcome:
+        description: Reapply the shared welcome course and editorial permissions migration
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -30,6 +35,41 @@ jobs:
             site.tar.gz.sha256
           retention-days: 90
           if-no-files-found: error
+      - name: Identify the shared welcome migration
+        id: welcome
+        if: github.ref == 'refs/heads/main'
+        env:
+          PREVIOUS_COMMIT: ${{ github.event.before }}
+          REAPPLY_WELCOME: ${{ inputs.apply_shared_welcome }}
+        shell: bash
+        run: |
+          migration=apps/web/supabase/migrations/050_shared_welcome_editorial.sql
+          if [[ "$REAPPLY_WELCOME" == true ]]; then
+            echo 'apply=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            git fetch --no-tags --depth=1 origin "$PREVIOUS_COMMIT"
+            changes=$(git diff --name-only "$PREVIOUS_COMMIT" "$GITHUB_SHA" -- "$migration")
+            if [[ "$changes" == "$migration" ]]; then
+              echo 'apply=true' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: Prepare database connection
+        if: steps.welcome.outputs.apply == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: node scripts/backup/db-connection.cjs
+      - name: Publish the shared course and close website editing
+        if: steps.welcome.outputs.apply == 'true'
+        shell: bash
+        run: |
+          test -n "$SUPABASE_DB_URL"
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-client
+          fi
+          psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
+            --file apps/web/supabase/migrations/050_shared_welcome_editorial.sql
       - run: |
           mkdir -p ~/.ssh && install -m 600 /dev/null ~/.ssh/id
           echo "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/id

@@ -3,7 +3,13 @@ const source=fs.readFileSync(path.join(__dirname,'../secure-dist/portal.js'),'ut
 const ctx={s:{profile:{role:'manager',operations_director:true,department:'Руководитель',position:'Операционный директор'},tab:'courses',courseAudience:'mine'},menuSectionOf:d=>d.payload.menuSection};vm.createContext(ctx);
 for(const name of ['globalManager','roleName','coursePosition','canEdit'])vm.runInContext(source.split('\n').find(x=>x.startsWith('function '+name+'(')),ctx);
 assert(ctx.globalManager());assert.equal(ctx.roleName(ctx.s.profile),'Операционный директор');assert.equal(ctx.coursePosition(),'');
-for(const rid of ['minsk','pushkino','khimki','mytishchi'])for(const dep of ['Бар','Кухня','Зал'])assert(ctx.canEdit({kind:'material',restaurant_id:rid,department:dep,payload:{}}));
+for(const restaurant_id of ['minsk','pushkino','khimki','mytishchi']){
+  assert(ctx.canEdit({kind:'menu',restaurant_id,department:'Бар',payload:{menuSection:'bar'}}));
+  for(const kind of ['course','lesson','test','material'])assert(!ctx.canEdit({kind,restaurant_id,department:'Бар',payload:{}}));
+}
+ctx.s.profile={role:'admin',status:'active'};
+assert(!ctx.canEdit({kind:'course',payload:{}}),'The owner also publishes courses outside the site');
+assert(ctx.canEdit({kind:'menu',payload:{menuSection:'kitchen'}}));
 ctx.s.profile={role:'employee',position:'Операционный директор',operations_director:false};assert(!ctx.globalManager());assert(!ctx.canEdit({kind:'material',restaurant_id:'minsk',department:'Бар'}));
 ctx.s.profile={role:'manager',restaurant_id:'mytishchi',department:'Бар'};assert(!ctx.canEdit({kind:'material',restaurant_id:'minsk',department:'Кухня'}));
 assert(!source.includes('data-operations-user'));

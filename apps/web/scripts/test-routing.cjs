@@ -27,6 +27,9 @@ async function open(hash){location.hash=hash;await router.restoreRoute();}
  await open('#/attestation/members/employee');assert.equal(s.oralMember,'employee');assert.equal(router.currentRoute(),'#/attestation/members/employee');
  s.profile.role='employee';await open('#/attestation');assert(s.routeError,'Employees cannot open examination cabinet');s.profile.role='manager';
  await open('#/courses/course-1/lessons/lesson-2');assert.equal(s.course,'course-1');assert.equal(s.lesson,1);assert.equal(router.currentRoute(),'#/courses/course-1/lessons/lesson-2');
+ s.content[0].payload.routeAliases=['course-legacy'];
+ await open('#/courses/course-legacy/lessons/lesson-2');assert.equal(s.course,'course-1');assert.equal(s.lesson,1);
+ await open('#/manager/tests/new');assert(s.routeError,'The website has no test editor route');
  await open('#/courses?venue=khimki');assert.equal(s.courseVenue,'');assert.equal(router.currentRoute(),'#/courses');
  s.session.user.id='68a8567e-625e-41bc-bb37-6744d729c3d4';
  await open('#/courses/course-1/lessons/lesson-2?venue=mytishchi');assert.equal(s.courseVenue,'mytishchi');assert.equal(router.currentRoute(),'#/courses/course-1/lessons/lesson-2?venue=mytishchi');
@@ -44,6 +47,9 @@ async function open(hash){location.hash=hash;await router.restoreRoute();}
  const testHtml=router.testView();assert.equal((testHtml.match(/Можно выбрать несколько вариантов ответа/g)||[]).length,1);assert.match(testHtml,/aria-describedby="multiple-hint-1"/);assert(!calls.includes('academy_test_mistakes'));
  assert.equal(queries.at(-1).filters.user_id,'employee','Attempt queries must explicitly target the signed-in user');
  await open('#/tests/wrong-test/attempts/'+attemptId);assert(s.routeError);assert.equal(s.test,null);
+ s.content[1].payload.mergedFromIds=['test-legacy'];attempt.test_id='test-legacy';
+ await open('#/tests/test-1/attempts/'+attemptId);assert.equal(s.test.id,'test-legacy');assert.equal(s.course,'course-1');
+ attempt.test_id='test-1';
  attempt.submitted_at='2026-10-23T10:01:00Z';attempt.score=1;attempt.total=1;attempt.passed=true;
  await open('#/tests/test-1/attempts/'+attemptId);assert.equal(s.testResult.id,attemptId);router.syncRoute();assert.equal(location.hash,'#/tests/test-1/results/'+attemptId);assert.equal(calls.at(-1),'replace','A completed attempt must normalize without trapping browser Back');
  const reviewHtml=router.testMistakesView(s.testResult);assert.match(reviewHtml,/Вопрос 2 из 3/);assert.match(reviewHtml,/&lt;Q2&gt;/);assert.match(reviewHtml,/Отмечены не все правильные варианты/);assert.match(reviewHtml,/Неверный вариант<\/strong><div>B/);assert.match(reviewHtml,/Выбрано верно<\/strong><div>A/);assert.match(reviewHtml,/Ответ пропущен/);assert.doesNotMatch(reviewHtml,/Вопрос 1 из 3|<div>C<\/div>/);
