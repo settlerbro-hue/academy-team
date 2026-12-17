@@ -89,8 +89,9 @@ begin
     where t.id='94440' and t.course_id='guru-43403' and t.kind='test' and t.published
       and t.restaurant_id is null and t.department is null
       and t.payload->>'staffRulesSharedQuizRevision'='3'
-      and jsonb_array_length(t.payload->'questions')=8 and (t.payload->>'passCount')::int=8
-      and (t.payload->>'timeLimitSeconds')::int=240
+      and case when t.payload->>'staffRulesServiceQuizVersion'='1' then
+        jsonb_array_length(t.payload->'questions')=14 and t.payload->>'passCount'='14' and t.payload->>'timeLimitSeconds'='420'
+      else jsonb_array_length(t.payload->'questions')=8 and t.payload->>'passCount'='8' and t.payload->>'timeLimitSeconds'='240' end
       and t.payload->'questions'->1->>'id'='94440-v3-2'
       and not exists(select 1 from jsonb_array_elements(t.payload->'questions') q(value)
         where not k.keys ? (q.value->>'id') or q.value->>'text' ilike '%стол в iiko указан для охраны%')

@@ -113,8 +113,9 @@ begin
       and jsonb_array_length(c.payload->'lessons')>=3 and c.payload->'routeAliases' ? 'rvb--guru-43403'
       and c.payload->>'legacyLessonCourseId'='rvb--guru-43403'
       and t.payload->'completionCredits' @> '[["rvb--94440"]]'::jsonb
-      and jsonb_array_length(t.payload->'questions')=8 and (t.payload->>'passCount')::int=8
-      and (t.payload->>'timeLimitSeconds')::int=240
+      and case when t.payload->>'staffRulesServiceQuizVersion'='1' then
+        jsonb_array_length(t.payload->'questions')=14 and t.payload->>'passCount'='14' and t.payload->>'timeLimitSeconds'='420'
+      else jsonb_array_length(t.payload->'questions')=8 and t.payload->>'passCount'='8' and t.payload->>'timeLimitSeconds'='240' end
       and (c.payload->'lessons')::text not ilike '%без выплаты%'
       and (c.payload->'lessons')::text not like '%https://%'
   ) or exists(select 1 from public.academy_content where id in ('rvb--guru-43403','rvb--94440') and published) then
