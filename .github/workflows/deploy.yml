@@ -73,10 +73,11 @@ jobs:
           high_load=apps/web/supabase/migrations/052_staff_rules_high_load.sql
           shared_quiz=apps/web/supabase/migrations/053_staff_rules_shared_quiz.sql
           service_standard=apps/web/supabase/migrations/054_staff_rules_service_standard.sql
+          adaptation=apps/web/supabase/migrations/056_adaptation.sql
           service_quiz=apps/web/supabase/migrations/055_staff_rules_service_quiz.sql
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             git fetch --no-tags --depth=1 origin "$PREVIOUS_COMMIT"
-            changes=$(git diff --name-only "$PREVIOUS_COMMIT" "$GITHUB_SHA" -- "$welcome" "$staff_rules" "$high_load" "$shared_quiz" "$service_standard" "$service_quiz")
+            changes=$(git diff --name-only "$PREVIOUS_COMMIT" "$GITHUB_SHA" -- "$welcome" "$staff_rules" "$high_load" "$shared_quiz" "$service_standard" "$service_quiz" "$adaptation")
           else
             changes=
           fi
@@ -98,8 +99,11 @@ jobs:
           if [[ "$REAPPLY_SERVICE_QUIZ" == true ]] || grep -Fxq "$service_quiz" <<< "$changes"; then
             echo 'service_quiz=true' >> "$GITHUB_OUTPUT"
           fi
+          if grep -Fxq "$adaptation" <<< "$changes"; then
+            echo 'adaptation=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Prepare database connection
-        if: steps.content_migrations.outputs.welcome == 'true' || steps.content_migrations.outputs.staff_rules == 'true' || steps.content_migrations.outputs.high_load == 'true' || steps.content_migrations.outputs.shared_quiz == 'true' || steps.content_migrations.outputs.service_standard == 'true' || steps.content_migrations.outputs.service_quiz == 'true'
+        if: steps.content_migrations.outputs.welcome == 'true' || steps.content_migrations.outputs.staff_rules == 'true' || steps.content_migrations.outputs.high_load == 'true' || steps.content_migrations.outputs.shared_quiz == 'true' || steps.content_migrations.outputs.service_standard == 'true' || steps.content_migrations.outputs.service_quiz == 'true' || steps.content_migrations.outputs.adaptation == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -180,6 +184,19 @@ jobs:
           fi
           psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
             --file apps/web/supabase/migrations/055_staff_rules_service_quiz.sql
+      - name: Publish shared adaptation course and assessment
+        if: steps.content_migrations.outputs.adaptation == 'true'
+        env:
+          ADAPTATION_RELEASE: ${{ secrets.ADAPTATION_RELEASE }}
+        shell: bash
+        run: |
+          test -n "$SUPABASE_DB_URL"
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-client
+          fi
+          psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
+            --file apps/web/supabase/migrations/056_adaptation.sql
       - run: |
           mkdir -p ~/.ssh && install -m 600 /dev/null ~/.ssh/id
           echo "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/id
