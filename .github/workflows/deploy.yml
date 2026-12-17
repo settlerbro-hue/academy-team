@@ -16,6 +16,10 @@ on:
         description: Reapply the fourth staff rules lesson
         type: boolean
         default: false
+      apply_staff_rules_shared_quiz:
+        description: Reapply the shared staff rules quiz revision
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -51,14 +55,16 @@ jobs:
           REAPPLY_WELCOME: ${{ inputs.apply_shared_welcome }}
           REAPPLY_STAFF_RULES: ${{ inputs.apply_shared_staff_rules }}
           REAPPLY_HIGH_LOAD: ${{ inputs.apply_staff_rules_high_load }}
+          REAPPLY_SHARED_QUIZ: ${{ inputs.apply_staff_rules_shared_quiz }}
         shell: bash
         run: |
           welcome=apps/web/supabase/migrations/050_shared_welcome_editorial.sql
           staff_rules=apps/web/supabase/migrations/051_shared_staff_rules.sql
           high_load=apps/web/supabase/migrations/052_staff_rules_high_load.sql
+          shared_quiz=apps/web/supabase/migrations/053_staff_rules_shared_quiz.sql
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             git fetch --no-tags --depth=1 origin "$PREVIOUS_COMMIT"
-            changes=$(git diff --name-only "$PREVIOUS_COMMIT" "$GITHUB_SHA" -- "$welcome" "$staff_rules" "$high_load")
+            changes=$(git diff --name-only "$PREVIOUS_COMMIT" "$GITHUB_SHA" -- "$welcome" "$staff_rules" "$high_load" "$shared_quiz")
           else
             changes=
           fi
@@ -71,8 +77,11 @@ jobs:
           if [[ "$REAPPLY_HIGH_LOAD" == true ]] || grep -Fxq "$high_load" <<< "$changes"; then
             echo 'high_load=true' >> "$GITHUB_OUTPUT"
           fi
+          if [[ "$REAPPLY_SHARED_QUIZ" == true ]] || grep -Fxq "$shared_quiz" <<< "$changes"; then
+            echo 'shared_quiz=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Prepare database connection
-        if: steps.content_migrations.outputs.welcome == 'true' || steps.content_migrations.outputs.staff_rules == 'true' || steps.content_migrations.outputs.high_load == 'true'
+        if: steps.content_migrations.outputs.welcome == 'true' || steps.content_migrations.outputs.staff_rules == 'true' || steps.content_migrations.outputs.high_load == 'true' || steps.content_migrations.outputs.shared_quiz == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -114,6 +123,19 @@ jobs:
           fi
           psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
             --file apps/web/supabase/migrations/052_staff_rules_high_load.sql
+      - name: Publish the common staff rules quiz
+        if: steps.content_migrations.outputs.shared_quiz == 'true'
+        env:
+          STAFF_RULES_QUIZ: ${{ secrets.STAFF_RULES_QUIZ_20261217 }}
+        shell: bash
+        run: |
+          test -n "$SUPABASE_DB_URL"
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-client
+          fi
+          psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
+            --file apps/web/supabase/migrations/053_staff_rules_shared_quiz.sql
       - run: |
           mkdir -p ~/.ssh && install -m 600 /dev/null ~/.ssh/id
           echo "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/id
