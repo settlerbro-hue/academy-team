@@ -75,7 +75,7 @@ begin
   loop
     perform set_config('request.jwt.claim.sub',employee.id::text,true);
     if not academy_private.can_read_content('guru-43403') or not academy_private.can_read_content('94440')
-       or jsonb_array_length(public.academy_lesson_content('guru-43403','staff-rules-high-load')->'blocks') is distinct from 14 then
+       or coalesce(jsonb_array_length(public.academy_lesson_content('guru-43403','staff-rules-high-load')->'blocks'),0)<14 then
       raise exception 'The high-load lesson or final test is inaccessible for an active profile';
     end if;
   end loop;

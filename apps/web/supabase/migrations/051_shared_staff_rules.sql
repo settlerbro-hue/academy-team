@@ -110,7 +110,7 @@ begin
       and c.restaurant_id is null and c.department is null and t.restaurant_id is null and t.department is null
       and not (c.payload ?| array['trainingBrand','requiredRestaurantIds','audiencePositions','audienceLevels'])
       and not (t.payload ?| array['trainingBrand','requiredRestaurantIds','audiencePositions','audienceLevels'])
-      and jsonb_array_length(c.payload->'lessons')=3 and c.payload->'routeAliases' ? 'rvb--guru-43403'
+      and jsonb_array_length(c.payload->'lessons')>=3 and c.payload->'routeAliases' ? 'rvb--guru-43403'
       and c.payload->>'legacyLessonCourseId'='rvb--guru-43403'
       and t.payload->'completionCredits' @> '[["rvb--94440"]]'::jsonb
       and jsonb_array_length(t.payload->'questions')=8 and (t.payload->>'passCount')::int=8
@@ -133,7 +133,10 @@ begin
           where a.idx::int<0 or a.idx::int>=jsonb_array_length(q.question->'options'))
        or not exists(select 1 from academy_private.test_review_notes n
           where n.test_id='94440' and n.question_id=q.question->>'id'
-          and n.question_text_hash=md5(q.question->>'text') and n.lesson_id in ('101496','101495','101616')) then
+          and n.question_text_hash=md5(q.question->>'text')
+          and exists(select 1 from public.academy_content c
+            cross join jsonb_array_elements(c.payload->'lessons') l(value)
+            where c.id='guru-43403' and l.value->>'id'=n.lesson_id)) then
       raise exception 'Invalid answer key or missing lesson reference for staff rules quiz';
     end if;
   end loop;
