@@ -17,3 +17,14 @@ for(const d of fresh){assert.equal(d.restaurant_id,'minsk');assert.equal(d.depar
 assert.equal(fresh.filter(d=>d.kind==='test').length,23);assert.equal(fresh.filter(d=>d.kind==='course').length,2);
 s.oral.members[0].general.tests=[{id:'100075',passed:false},{id:'92988',passed:false}];assert.equal(ctx.rvbWaiterTests()[0].id,'92988','Test bundle follows program order, not alphabetical IDs');
 console.log('PASS: ten waiter stages, own role/venue, private preview, 18 correctly scoped diary checks per brand, safe replacement anchors, separate general/kitchen/bar results, and no answer keys in course payloads.');
+vm.runInContext(source.slice(source.indexOf('function localStaffTerms('),source.indexOf('function foundationLessonBlocks('))+source.split('\n').find(l=>l.startsWith('function foundationLessonBlocks(')),ctx);
+const termsLesson={id:'101496',blocks:[{type:'text',html:'В обеих действующих версиях указана ежемесячная доплата за выслугу лет в размере 123 руб. после года работы. Условия начисления уточняйте у управляющего своего заведения.'}]};
+for(const venue of ['minsk','pushkino','khimki','mytishchi']){
+ s.courseVenue=venue;
+ const view=ctx.foundationLessonBlocks({id:'guru-43403'},termsLesson)[0].html;
+ assert.equal(view.includes('BYN'),venue==='minsk');
+ assert.equal(view.includes('123 руб.'),venue!=='minsk');
+}
+assert(termsLesson.blocks[0].html.includes('123 руб.'));
+ctx.coursePosition=()=> 'Старший официант';
+assert.equal(ctx.foundationLessonBlocks({payload:{foundationCourse:true}},{blocks:[{audienceRole:'Официант'},{audienceRole:'Бармен'}]})[0].audienceRole,'Официант');
