@@ -1,12 +1,36 @@
-const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path'),base=path.resolve(__dirname,'..'),read=p=>JSON.parse(fs.readFileSync(path.join(base,p),'utf8'));
-const source=fs.readFileSync(path.join(base,'secure-dist/portal.js'),'utf8'),original=read('supabase/sources/rvb-admin-live-20261027.json'),fresh=read('supabase/rvb-admin-training.json'),docs=structuredClone([...original,...fresh]);
-for(const t of docs.filter(t=>['105287','105288','105289','105290','105291'].includes(t.id)))t.payload.requiredRestaurantIds=['pushkino','khimki','mytishchi'];
-const internship=docs.find(d=>d.id==='guru-42932');for(const t of fresh)internship.payload.sequence.push({type:'lesson',id:t.payload.internshipAnchor},{type:'test',id:t.id});
-const s={profile:{id:'me',role:'employee',restaurant_id:'minsk',department:'Зал',position:'Администратор зала'},courseAudience:'mine',content:docs,progress:[],attempts:[],marks:[]};const ctx={s,payload:d=>d.payload,kind:k=>docs.filter(d=>d.kind===k),coursePosition:()=>s.profile.position,priorityValue:d=>d.payload.priority||'additional',ownMenu:()=>[],menuSectionOf:d=>d.payload.menuSection};vm.createContext(ctx);for(const helper of ["courseAssignedPayload","courseLessonDone","courseTestPassed"])vm.runInContext(source.split("\n").find(line=>line.startsWith("function "+helper+"(")),ctx);
-for(const name of ['trainingRouteId','rvbTrainingSteps','courseForRestaurant','coursePriorityValue','courseSteps','trainingCourseStatus','rvbHostessPathStatus','rvbAdminPathEnabled','rvbAdminPreview','rvbAdminPathSteps','rvbAdminTests','rvbAdminPathStatus'])vm.runInContext(source.split('\n').find(l=>l.startsWith('function '+name+'(')),ctx);
-assert(ctx.rvbAdminPathEnabled());assert(!ctx.rvbAdminPreview());assert.equal(ctx.rvbAdminPathSteps().length,8);assert.equal(ctx.rvbAdminPathSteps()[2].id,'adaptation');assert.equal(ctx.rvbAdminTests().length,33);
-const order=ctx.courseSteps(internship,docs.filter(d=>d.course_id===internship.id));assert.equal(order.filter(s=>s.type==='test').length,5);for(const t of fresh){const i=order.findIndex(x=>x.id===t.id),anchor=order.findIndex(x=>x.id===t.payload.internshipAnchor);assert(i>anchor);assert(!order.slice(anchor+1,i).some(x=>x.type==='lesson'));}
-s.profile.restaurant_id='khimki';assert(!ctx.rvbAdminPathEnabled());const other=ctx.courseSteps(internship,docs.filter(d=>d.course_id===internship.id));assert.equal(other.filter(s=>s.type==='test').length,5);assert(other.some(x=>x.id==='105287'));assert(!other.some(x=>x.id==='rvb-admin-internship-test-1'));
-s.profile.restaurant_id='minsk';s.profile.position='Официант';s.courseAudience='Администратор зала';assert(!ctx.rvbAdminPathEnabled());s.profile.role='admin';assert(ctx.rvbAdminPathEnabled());assert(ctx.rvbAdminPreview());assert(ctx.rvbAdminTests(true).every(t=>!t.passed));
-const priority={payload:{priority:'additional',venueAudiencePriorities:{minsk:{'Администратор зала':'start'}}}};assert.equal(ctx.coursePriorityValue(priority,'Администратор зала','minsk'),'start');assert.equal(ctx.coursePriorityValue(priority,'Администратор зала','khimki'),'additional');assert.equal(ctx.coursePriorityValue(priority,'Официант','minsk'),'additional');assert.equal(ctx.coursePriorityValue(priority,'Администратор зала',null),'additional');
-assert.equal(fresh.reduce((n,d)=>n+d.payload.questions.length,0),36);assert(fresh.every(t=>t.department==='Зал'&&t.restaurant_id==='minsk'));console.log('PASS: seven admin stages, 33 route checks, five venue-specific internship tests, stable lesson anchors, isolated previews and venue-specific priorities.');
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync('secure-dist/portal.js','utf8').split(/\r?\n/);
+const steps=["welcome-90","guru-43403","adaptation","floor-duties","guru-42932","guru-25811","floor-control","floor-booking","floor-cash","floor-conflict","floor-kitchen","floor-bar","floor-safety","floor-kpi","floor-practice","floor-exam"];
+const job='Администратор зала',ru=['pushkino','khimki','mytishchi'],s={tab:'courses',content:[],courseAudience:'mine',attempts:[],progress:[]};
+const ctx={s,esc:String,priorityValue:d=>d.payload.priority,globalManager:()=>false};vm.createContext(ctx);
+for(const prefix of ['const departments=','const payload=','const floorItems=','const floorSkills='])vm.runInContext(src.find(l=>l.startsWith(prefix)),ctx);
+for(const fn of ['coursePosition','courseLevel','courseAssignedPayload','trainingRouteId','courseForRestaurant','courseForPosition','audiencePositions','courseCoverLabel','trainingCourseStatus','courseLessonDone','courseTestPassed','ninetyPathContext','ninetyPathSteps','ninetyPathStatus','ninetyTrainingPath','courseSteps','floorMember','displayPosition','options','coursePriorityValue'])vm.runInContext(src.find(l=>l.startsWith('function '+fn+'(')),ctx);
+vm.runInContext(src.join('\n').match(/function floorEditor\(m\)\{[\s\S]*?\n\}/)[0],ctx);
+for(const [i,name] of steps.entries()){
+ for(const pre of i<3?['']:['','rvb--']){
+  const id=pre+name;
+  s.content.push({id,title:name,kind:'course',restaurant_id:pre?'minsk':null,payload:{trainingSourceId:name,audiencePositions:[job],requiredRestaurantIds:i<3?[...ru,'minsk']:pre?['minsk']:ru,lessons:[{id:'one'}]}});
+ }
+}
+for(const venue of [...ru,'minsk'])for(const role of ['employee','manager']){
+ s.profile={id:'me',role,position:job,department:'Зал',restaurant_id:venue,training_level:'trainee'};
+ assert.equal(ctx.displayPosition(s.profile),'Менеджер зала');
+ assert.equal(ctx.options({[job]:job},job),'<option value="Администратор зала" selected>Менеджер зала</option>');
+ const path=ctx.ninetyPathSteps();
+ assert.deepEqual(Array.from(path,x=>x.id),steps.map((x,i)=>i>=3&&venue==='minsk'?'rvb--'+x:x));
+ assert(!ctx.ninetyPathContext().preview);
+ assert(ctx.ninetyTrainingPath().includes('Менеджер зала'));
+ assert(!ctx.ninetyTrainingPath().includes('Администратор зала'));
+ s.courseVenue=venue==='minsk'?'khimki':'minsk';assert(ctx.ninetyPathContext().preview);s.courseVenue='';
+}
+const member={can_check:true,general:{passed:true}};
+assert.equal(ctx.floorEditor({...member,can_check:false}),'');
+const html=ctx.floorEditor(member);
+assert.equal(html.match(/name="scores"/g).length,30);
+assert.equal(html.match(/name="comments"/g).length,30);
+assert.equal(html.match(/name="cases"/g).length,8);
+member.practice={stage:'pending'};assert.equal(ctx.floorEditor(member),'');
+assert(ctx.floorEditor({...member,can_confirm:true}).includes('Подтвердить допуск'));
+const priority={payload:{priority:'additional',venueAudiencePriorities:{minsk:{[job]:'start'}}}};
+assert.equal(ctx.coursePriorityValue(priority,job,'minsk'),'start');assert.equal(ctx.coursePriorityValue(priority,job,'khimki'),'additional');
+console.log('PASS: manager routes for both permission levels in four venues, stable role key, assessment stages and venue priorities.');
