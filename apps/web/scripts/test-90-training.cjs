@@ -24,3 +24,23 @@ assert(ctx.ninetyPathSteps().every(step=>!ctx.ninetyPathStatus(step).done));
 s.courseVenue='minsk';assert.equal(ctx.ninetyPathContext(),null);
 assert(source.includes('${ninetyTrainingPath()}'));assert(source.includes('function bind(){bindNinetyPath();'));assert(source.includes("recipe:['rvb-bar-techcards-course','90-bar-techcards-course'].includes(d.id)"));
 console.log('PASS: 90-е routes for all three venues and thirteen jobs, role-specific courses, no RVB programs, isolated previews, reviewed test completion, own menu marks and lazy responsive recipe rendering.');
+
+// Both hookah roles share onboarding. Department courses and credits are brand-specific.
+for(const id of ['hookah-station','hookah-service'])for(const minsk of [false,true]){
+ const cid=(minsk?'rvb--':'')+id,venues=minsk?['minsk']:['pushkino','khimki','mytishchi'];
+ docs.push({id:cid,kind:'course',restaurant_id:minsk?'minsk':null,published:true,title:id,department:'Кальян',payload:{trainingSourceId:id,requiredRestaurantIds:venues,audiencePositions:jobs.Кальян,lessons:[{id:'one'}]}});
+ docs.push({id:cid+'-final',kind:'test',course_id:cid,published:true,payload:{requiredRestaurantIds:venues}});
+}
+s.courseAudience='mine';s.courseVenue='';s.progress=[];s.attempts=[];
+for(const venue of ['minsk','mytishchi','pushkino','khimki'])for(const position of jobs.Кальян){
+ Object.assign(s.profile,{role:'employee',venue_director:false,restaurant_id:venue,department:'Кальян',position});
+ const prefix=venue==='minsk'?'rvb--':'';
+ const steps=ctx.ninetyPathSteps();
+ assert.deepEqual(Array.from(steps,x=>x.id),['welcome-90','guru-43403','adaptation',prefix+'hookah-station',prefix+'hookah-service']);
+ assert.equal(ctx.ninetyTrainingPath().includes('Руки ВВерх! Бар'),venue==='minsk');
+ s.progress=[{course_id:steps[3].id,lesson_id:'one'}];s.attempts=[{test_id:steps[3].id+'-final',passed:true}];
+ assert(ctx.ninetyPathStatus(steps[3]).done);assert(!ctx.ninetyPathStatus(steps[4]).done);
+ s.courseVenue=venue==='minsk'?'khimki':'minsk';assert(ctx.ninetyPathContext().preview);
+ assert(ctx.ninetyPathSteps().every(x=>!ctx.ninetyPathStatus(x).done));s.courseVenue='';
+}
+console.log('PASS: hookah training in four venues, both roles, isolated brand previews and results.');
