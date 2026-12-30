@@ -75,6 +75,7 @@ jobs:
           service_standard=apps/web/supabase/migrations/054_staff_rules_service_standard.sql
           bar_start=apps/web/supabase/migrations/057_bar_start.sql
           bar_duties=apps/web/supabase/migrations/058_bar_duties.sql
+          hostess_path=apps/web/supabase/migrations/062_hostess.sql
           hookah_path=apps/web/supabase/migrations/061_hookah_training.sql
           waiter_path=apps/web/supabase/migrations/060_waiter_path.sql
           bar_duties_quiz=apps/web/supabase/migrations/059_bar_duties_quiz.sql
@@ -82,7 +83,7 @@ jobs:
           service_quiz=apps/web/supabase/migrations/055_staff_rules_service_quiz.sql
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             git fetch --no-tags --depth=1 origin "$PREVIOUS_COMMIT"
-            changes=$(git diff --name-only "$PREVIOUS_COMMIT" "$GITHUB_SHA" -- "$welcome" "$staff_rules" "$high_load" "$shared_quiz" "$service_standard" "$service_quiz" "$adaptation" "$bar_start" "$bar_duties" "$bar_duties_quiz" "$waiter_path" "$hookah_path")
+            changes=$(git diff --name-only "$PREVIOUS_COMMIT" "$GITHUB_SHA" -- "$welcome" "$staff_rules" "$high_load" "$shared_quiz" "$service_standard" "$service_quiz" "$adaptation" "$bar_start" "$bar_duties" "$bar_duties_quiz" "$waiter_path" "$hookah_path" "$hostess_path")
           else
             changes=
           fi
@@ -119,11 +120,14 @@ jobs:
           if grep -Fxq "$waiter_path" <<< "$changes"; then
             echo 'waiter_path=true' >> "$GITHUB_OUTPUT"
           fi
+          if grep -Fxq "$hostess_path" <<< "$changes"; then
+            echo 'hostess_path=true' >> "$GITHUB_OUTPUT"
+          fi
           if grep -Fxq "$hookah_path" <<< "$changes"; then
             echo 'hookah_path=true' >> "$GITHUB_OUTPUT"
           fi
       - name: Prepare database connection
-        if: steps.content_migrations.outputs.welcome == 'true' || steps.content_migrations.outputs.staff_rules == 'true' || steps.content_migrations.outputs.high_load == 'true' || steps.content_migrations.outputs.shared_quiz == 'true' || steps.content_migrations.outputs.service_standard == 'true' || steps.content_migrations.outputs.service_quiz == 'true' || steps.content_migrations.outputs.adaptation == 'true' || steps.content_migrations.outputs.bar_start == 'true' || steps.content_migrations.outputs.bar_duties == 'true' || steps.content_migrations.outputs.bar_duties_quiz == 'true' || steps.content_migrations.outputs.waiter_path == 'true' || steps.content_migrations.outputs.hookah_path == 'true'
+        if: steps.content_migrations.outputs.welcome == 'true' || steps.content_migrations.outputs.staff_rules == 'true' || steps.content_migrations.outputs.high_load == 'true' || steps.content_migrations.outputs.shared_quiz == 'true' || steps.content_migrations.outputs.service_standard == 'true' || steps.content_migrations.outputs.service_quiz == 'true' || steps.content_migrations.outputs.adaptation == 'true' || steps.content_migrations.outputs.bar_start == 'true' || steps.content_migrations.outputs.bar_duties == 'true' || steps.content_migrations.outputs.bar_duties_quiz == 'true' || steps.content_migrations.outputs.waiter_path == 'true' || steps.content_migrations.outputs.hostess_path == 'true' || steps.content_migrations.outputs.hookah_path == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -280,6 +284,29 @@ jobs:
           PY
           psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/apps/web/supabase/migrations/060_waiter_path.sql"
+      - name: Publish hostess lessons and verify both positions at all four venues
+        if: steps.content_migrations.outputs.hostess_path == 'true'
+        env:
+          HOSTESS_062_1: ${{ secrets.HOSTESS_062_1 }}
+          HOSTESS_062_2: ${{ secrets.HOSTESS_062_2 }}
+          HOSTESS_062_3: ${{ secrets.HOSTESS_062_3 }}
+        shell: bash
+        run: |
+          test -n "$SUPABASE_DB_URL"
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-client
+          fi
+          umask 077
+          cd "$RUNNER_TEMP"
+          trap 'rm -f hostess-release.txt' EXIT
+          python3 - <<'PY' > hostess-release.txt
+          import os, base64, gzip
+          chunks = ''.join(os.environ[f'HOSTESS_062_{i}'] for i in range(1,4))
+          print(base64.b64encode(gzip.decompress(base64.b64decode(chunks, validate=True))).decode())
+          PY
+          psql "$SUPABASE_DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/apps/web/supabase/migrations/062_hostess.sql"
       - name: Publish hookah courses and verify access and grading
         if: steps.content_migrations.outputs.hookah_path == 'true'
         env:

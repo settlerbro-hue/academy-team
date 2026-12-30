@@ -1,13 +1,33 @@
-const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path'),base=path.resolve(__dirname,'..');
-const source=fs.readFileSync(path.join(base,'secure-dist/portal.js'),'utf8'),fresh=JSON.parse(fs.readFileSync(path.join(base,'supabase/rvb-hostess-training.json'))),original=JSON.parse(fs.readFileSync(path.join(base,'supabase/sources/rvb-hostess-live-20261027.json'))),docs=[...original,...fresh],s={profile:{id:'me',role:'employee',restaurant_id:'minsk',department:'Зал',position:'Хостес'},content:docs,courseAudience:'mine',progress:[],attempts:[],marks:[],oral:{members:[{id:'me',general:{tests:[]}}]}};
-const ctx={s,payload:d=>d.payload,kind:k=>docs.filter(d=>d.kind===k),ownMenu:()=>[],menuSectionOf:d=>d.payload.menuSection};vm.createContext(ctx);for(const helper of ["courseAssignedPayload","courseLessonDone","courseTestPassed"])vm.runInContext(source.split("\n").find(line=>line.startsWith("function "+helper+"(")),ctx);
-for(const n of ['trainingRouteId','rvbTrainingSteps','courseForRestaurant','trainingCourseStatus','oralGeneral','courseSteps','rvbHostessPathEnabled','rvbHostessPreview','rvbHostessPathSteps','rvbHostessTests','rvbHostessPathStatus'])vm.runInContext(source.split('\n').find(l=>l.startsWith('function '+n+'(')),ctx);
-assert(ctx.rvbHostessPathEnabled());assert(!ctx.rvbHostessPreview());assert.equal(ctx.rvbHostessPathSteps().length,8);assert.equal(ctx.rvbHostessPathSteps()[2].id,'adaptation');
-s.profile.restaurant_id='khimki';assert(!ctx.rvbHostessPathEnabled());s.profile.restaurant_id='minsk';s.profile.position='Официант';s.courseAudience='Хостес';assert(!ctx.rvbHostessPathEnabled());s.profile.role='admin';assert(ctx.rvbHostessPathEnabled());assert(ctx.rvbHostessPreview());assert.equal(ctx.rvbHostessPathStatus({id:'hostess-standards',type:'theory'},true).detail,'');
-s.profile={id:'me',role:'employee',restaurant_id:'minsk',department:'Зал',position:'Хостес'};s.courseAudience='mine';const standards=docs.find(d=>d.id==='hostess-standards'),practice=fresh.find(d=>d.kind==='course');
-s.progress=standards.payload.lessons.map(l=>({course_id:standards.id,lesson_id:l.id}));s.attempts=[{test_id:'94441',passed:true},{test_id:'104557',passed:true},{test_id:'104548',passed:false,needs_review:true}];assert(ctx.rvbHostessPathStatus({id:standards.id,type:'theory'}).done);assert(!ctx.rvbHostessPathStatus({id:practice.id,type:'practice'}).done);
-s.progress.push(...practice.payload.lessons.map(l=>({course_id:practice.id,lesson_id:l.id})));s.attempts.push(...fresh.filter(d=>d.kind==='test').map(t=>({test_id:t.id,passed:false,needs_review:true})));assert(!ctx.rvbHostessPathStatus({id:practice.id,type:'practice'}).done);assert.equal(ctx.rvbHostessPathStatus({id:practice.id,type:'practice'}).label,'Есть задания на проверке');
-for(const a of s.attempts){a.passed=true;a.needs_review=false;}assert(ctx.rvbHostessPathStatus({id:practice.id,type:'practice'}).done);s.attempts.find(a=>a.test_id==='104548').passed=false;assert(!ctx.rvbHostessPathStatus({id:practice.id,type:'practice'}).done,'Existing seating assignment remains required');assert.equal(ctx.rvbHostessPathStatus({id:practice.id,type:'practice'}).practiceTarget,'104548');
-const sequence=ctx.courseSteps(practice,fresh.filter(d=>d.kind==='test'));assert.equal(sequence.length,8);for(let i=0;i<4;i++){assert.equal(sequence[2*i].type,'lesson');assert.equal(sequence[2*i+1].type,'test');}
-for(const d of fresh){assert.equal(d.restaurant_id,'minsk');assert.equal(d.department,'Зал');assert(!/"correct"|"key_snapshot"/.test(JSON.stringify(d.payload)));if(d.kind==='test'){assert.equal(d.payload.questions.length,1);assert.equal(d.payload.questions[0].type,'text');assert.equal(d.payload.passCount,1);}}
-console.log('PASS: seven hostess stages, actual role/venue and private preview, theory separated from seating, five reviewed practical works, rejection/pending not passed, stable lesson-task order and protected course data.');
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path');
+const source=fs.readFileSync(path.resolve(__dirname,'../secure-dist/portal.js'),'utf8').split(/\r?\n/);
+const s={tab:'courses',content:[],courseAudience:'mine',progress:[],attempts:[],marks:[],oral:{members:[]}};
+const ctx={s,payload:d=>d.payload,kind:k=>s.content.filter(d=>d.kind===k),esc:String};
+vm.createContext(ctx);
+vm.runInContext(source.find(l=>l.startsWith('const departments=')),ctx);
+for(const n of ['trainingRouteId','courseForRestaurant','courseForPosition','audiencePositions','courseCoverLabel','trainingCourseStatus','courseLessonDone','courseTestPassed','ninetyPathContext','ninetyPathSteps','ninetyPathStatus','ninetyTrainingPath','foundationLessonBlocks','hostessStatus'])
+ vm.runInContext(source.find(l=>l.startsWith('function '+n+'(')),ctx);
+const positions=['Хостес','Старшая хостес'],ru=['pushkino','khimki','mytishchi'],shared=['welcome-90','guru-43403','adaptation'];
+function course(id,sourceId,venues,jobs=positions){
+ s.content.push({id,title:id,kind:'course',restaurant_id:venues[0]==='minsk'?'minsk':null,payload:{trainingSourceId:sourceId,audiencePositions:jobs,requiredRestaurantIds:venues,lessons:[]}});}
+for(const id of shared)course(id,id,[...ru,'minsk']);
+for(const pre of ['rvb--',''])for(const x of ['standards','booking','menu','safety','practice','lead']){
+ const id='hostess-'+x;
+ course((x==='practice'&&pre?'rvb-':pre)+id,id,pre?['minsk']:ru,x==='lead'?positions.slice(1):positions);
+}
+for(const venue of [...ru,'minsk'])for(const position of positions){
+ s.profile={id:'me',role:'employee',position,restaurant_id:venue,department:'Зал'};
+ const steps=ctx.ninetyPathSteps();
+ assert.equal(steps.length,position===positions[1]?10:9);
+ assert.equal(steps.at(-1).type,'hostess-final');
+ assert.deepEqual(Array.from(steps.slice(0,3),x=>x.id),shared);
+ assert(steps.slice(3,-1).every(x=>x.id.startsWith('rvb-')===(venue==='minsk')));
+ assert(ctx.ninetyTrainingPath().includes('Итоговый допуск'));
+ const blocks=ctx.foundationLessonBlocks({payload:{hostessRevision:1}},{blocks:[{},...[...ru,'minsk'].map(hostVenue=>({hostVenue}))]});
+ assert.equal(blocks.length,2);assert.equal(blocks[1].hostVenue,venue);
+ s.profile.training_level='certified';assert(ctx.ninetyPathStatus(steps.at(-1)).done);
+ s.courseVenue=venue==='minsk'?'pushkino':'minsk';
+ assert(ctx.ninetyPathContext().preview);assert(!ctx.ninetyPathStatus(steps.at(-1)).done);s.courseVenue='';
+}
+assert(!ctx.courseTestPassed({id:'new',payload:{completionCredits:[['A','B']]}},[{test_id:'A',passed:true}]));
+assert(ctx.courseTestPassed({id:'new',payload:{completionCredits:[['A','B']]}},['A','B'].map(test_id=>({test_id,passed:true}))));
+console.log('Hostess and senior hostess routes, seating and legacy credits OK');
