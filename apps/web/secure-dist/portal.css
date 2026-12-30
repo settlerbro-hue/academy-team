@@ -45,3 +45,9 @@
 .bm-tools{margin:18px 0}.bm-grid,.bm-tools output{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:10px}
 .bm-tools output div{border-radius:12px;background:#f3eefc;padding:12px;overflow-wrap:anywhere}.bm-tools output strong{display:block;font-size:1.25em}
 @media(max-width:480px){.bm-dialog details details{padding:8px;background:#fffaf6}.bm-dialog details{padding:8px}.bm-dialog header{font-size:14px}.bm-dialog header button{padding:8px}}
+.training-filters{margin:16px 0 20px;min-width:0}
+.training-filters>summary{display:list-item;list-style-position:inside;width:fit-content;max-width:100%;padding:11px 16px;cursor:pointer;font-size:15px;line-height:1.45;font-weight:650;background:#fff;border:1px solid #dfd1c5;border-radius:14px;color:#18171b}
+.training-filters[open]>summary,.training-filters>summary:hover{background:#ffefb0;border-color:#f6cb44}
+.training-filters>summary:focus-visible{outline:3px solid #5b39db;outline-offset:3px}
+.training-filters:not([open])>.course-filters{display:none}
+.training-filters .course-filters select{min-width:0;width:100%;max-width:100%}

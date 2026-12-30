@@ -30,7 +30,7 @@ async function open(hash){location.hash=hash;await router.restoreRoute();}
  s.content[0].payload.routeAliases=['course-legacy'];
  await open('#/courses/course-legacy/lessons/lesson-2');assert.equal(s.course,'course-1');assert.equal(s.lesson,1);
  await open('#/manager/tests/new');assert(s.routeError,'The website has no test editor route');
- await open('#/courses?venue=khimki');assert.equal(s.courseVenue,'');assert.equal(router.currentRoute(),'#/courses');
+ await open('#/courses?venue=khimki');assert.equal(s.courseVenue,'khimki');assert.equal(router.currentRoute(),'#/courses?venue=khimki');
  s.session.user.id='68a8567e-625e-41bc-bb37-6744d729c3d4';
  await open('#/courses/course-1/lessons/lesson-2?venue=mytishchi');assert.equal(s.courseVenue,'mytishchi');assert.equal(router.currentRoute(),'#/courses/course-1/lessons/lesson-2?venue=mytishchi');
  await open('#/tests/test-1?venue=khimki');assert.equal(s.courseVenue,'khimki');assert.equal(router.currentRoute(),'#/tests/test-1?venue=khimki');

@@ -1,7 +1,7 @@
 // Exercise the actual browser eligibility functions, including other branches of one brand.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const text=fs.readFileSync(path.join(__dirname,'../secure-dist/portal.js'),'utf8');
-const source=text.slice(text.indexOf('const menuBrands='),text.indexOf('let routeReady='))+text.split('\n').find(line=>line.startsWith('function canUseCourseFilters('));
+const source=text.slice(text.indexOf('const menuBrands='),text.indexOf('let routeReady='))+text.split('\n').find(line=>line.startsWith('function canPreviewOtherPrograms('));
 const shared=(id,brand,menuSection='bar')=>({id,kind:'menu',published:true,restaurant_id:null,payload:{brand,menuSection}});
 const content=[{...shared('other-department','rvb'),department:'Кухня'},shared('rvb-legacy','rvb'),shared('rvb-kitchen','rvb','kitchen'),shared('common-90','90'),{...shared('pushkino-only','90'),restaurant_id:'pushkino'},{...shared('khimki-only','90'),restaurant_id:'khimki'},{...shared('hidden','rvb'),published:false},{...shared('not-menu','rvb'),kind:'material'}];
 const s={content,profile:{id:'a',restaurant_id:'minsk'},marks:content.map(c=>({user_id:'a',item_id:c.id,status:'learned'}))};
