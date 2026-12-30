@@ -29,3 +29,19 @@
 .foundation-check-note{margin:20px 0}.foundation-check-note p{margin-bottom:0}.test-review-choice.is-correct{background:#e5f6e8;border-color:#67a477}.test-review-choice.is-missing{border-style:dashed}.test-review-explanation{line-height:1.7}
 @media(min-width:1200px){.bar-foundations .course-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:680px){.bar-foundations{margin:24px 0 32px}.foundation-course .learning-cover{min-height:180px}.foundation-check-note{padding:18px}.test-mistake .secondary{display:inline-flex;white-space:normal;max-width:100%}}
+
+.bm-open{margin:12px 0}
+.bm-dialog{color:inherit;width:min(760px,95vw);max-width:95vw;max-height:90dvh;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:0 clamp(14px,3vw,26px) 25px;border:2px solid #1b1b1b;background:#fffaf6;border-radius:20px;box-shadow:4px 5px #181620;overflow-wrap:anywhere;line-height:1.55}
+.bm-dialog::backdrop{background:#19112199}
+.bm-dialog>header{position:sticky;top:0;background:#fffaf6;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:14px 0;z-index:2;border-bottom:1px solid #dfd4cc}
+.bm-dialog [role=status]:not(:empty){padding:12px;background:#ffe48b;color:#191620;margin:8px 0;border-radius:12px}
+.bm-dialog summary,.bm-tools summary{cursor:pointer;font-weight:700;line-height:1.5;padding:6px 0}
+.bm-dialog details{border:1px solid #dfd4cc;border-radius:14px;padding:10px 12px;margin:12px 0;background:white;min-width:0}
+.bm-dialog form,.bm-dialog .field,.bm-tools .field{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0;min-width:0}
+.bm-dialog :is(input:not([type=checkbox]),textarea,select,button),.bm-tools input{max-width:100%;width:100%;min-width:0;box-sizing:border-box;font:inherit;white-space:normal;height:auto}
+.bm-dialog header button{width:auto}
+.bm-dialog p{white-space:pre-wrap}
+.bm-dialog input[type=checkbox]{width:18px;height:18px}
+.bm-tools{margin:18px 0}.bm-grid,.bm-tools output{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:10px}
+.bm-tools output div{border-radius:12px;background:#f3eefc;padding:12px;overflow-wrap:anywhere}.bm-tools output strong{display:block;font-size:1.25em}
+@media(max-width:480px){.bm-dialog details details{padding:8px;background:#fffaf6}.bm-dialog details{padding:8px}.bm-dialog header{font-size:14px}.bm-dialog header button{padding:8px}}
